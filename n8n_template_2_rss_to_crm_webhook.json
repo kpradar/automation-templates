@@ -1,0 +1,87 @@
+{
+  "name": "KPRadar: Free Industry Buyer-Intent RSS to CRM / Webhook",
+  "nodes": [
+    {
+      "id": "kpradar-t2-trigger",
+      "name": "Schedule Every 6 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "kpradar-t2-rss",
+      "name": "Read KPRadar CRM Churn RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "url": "https://kpradar.com/feeds/crm-churn.xml"
+      }
+    },
+    {
+      "id": "kpradar-t2-push",
+      "name": "Push to CRM or Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        740,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://your-crm-or-slack-webhook.example.com/ingest",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: $json.title || \"\", url: $json.link || \"\", published: $json.pubDate || \"\", summary: $json.contentSnippet || \"\" }) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Every 6 Hours": {
+      "main": [
+        [
+          {
+            "node": "Read KPRadar CRM Churn RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read KPRadar CRM Churn RSS": {
+      "main": [
+        [
+          {
+            "node": "Push to CRM or Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

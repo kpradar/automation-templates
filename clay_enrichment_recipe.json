@@ -1,0 +1,37 @@
+{
+  "name": "KPRadar — Live Competitor Churn & Buyer Signals Enrichment",
+  "type": "HTTP_API",
+  "method": "POST",
+  "url": "https://mcp.kpradar.com/mcp",
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "optional_auth_header": {
+    "Authorization": "Bearer {{YOUR_KPRADAR_MCP_API_KEY}}",
+    "note": "Omit for 6-call/hr sandbox preview; claim a free Bearer key at https://kpradar.com/app#mcp for live real-time threads."
+  },
+  "body": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "analyze_competitor_pain_points",
+      "arguments": {
+        "competitor": "{{Company_Competitor_Name}}",
+        "limit": 5
+      }
+    }
+  },
+  "extract_fields": {
+    "live_array": "JSON.parse(result.content[0].text).evidence_threads",
+    "sandbox_array": "JSON.parse(result.content[0].text).sample_signals",
+    "title": "[0].title",
+    "url": "[0].url",
+    "platform": "[0].platform",
+    "community": "[0].community",
+    "intent_score": "[0].intent_score",
+    "current_replies": "[0].current_replies",
+    "signal_tag": "[0].pain_category || [0].intent_tag"
+  },
+  "docs_url": "https://kpradar.com/mcp-docs.html"
+}

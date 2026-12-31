@@ -1,0 +1,125 @@
+{
+  "name": "KPRadar: Monitor Competitor Churn Signals & Alert Slack",
+  "nodes": [
+    {
+      "id": "kpradar-t1-trigger",
+      "name": "Every 2 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "kpradar-t1-fetch",
+      "name": "Fetch KPRadar Churn Signals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ],
+      "notes": "Works immediately in free sandbox mode (6 calls/hr). For full real-time L2-verified threads, add header Authorization: Bearer <YOUR_KEY> from https://kpradar.com/app#mcp",
+      "parameters": {
+        "method": "POST",
+        "url": "https://mcp.kpradar.com/mcp",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"tools/call\", \"params\": {\"name\": \"analyze_competitor_pain_points\", \"arguments\": {\"competitor\": \"hubspot\", \"limit\": 5}}}"
+      }
+    },
+    {
+      "id": "kpradar-t1-split",
+      "name": "Split Verified Threads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst txt = raw?.result?.content?.[0]?.text ?? '{}';\nconst parsed = typeof txt === 'string' ? JSON.parse(txt || '{}') : txt;\nconst threads = parsed.evidence_threads || parsed.sample_signals || [];\nreturn threads.map(t => ({\n  json: {\n    ...t,\n    platform: t.platform || t.source || 'web',\n    community: t.community || '',\n    intent_score: t.intent_score ?? t.score ?? 'N/A',\n    current_replies: t.current_replies ?? t.replies ?? null,\n    title: t.title || t.headline || '(untitled)',\n    url: t.url || t.link || 'https://kpradar.com',\n    signal_tag: t.pain_category || t.pain_point || t.intent_tag || 'buyer-intent'\n  }\n}));"
+      }
+    },
+    {
+      "id": "kpradar-t1-slack",
+      "name": "Send Slack Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        940,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://hooks.slack.com/services/REPLACE/WITH/YOUR_WEBHOOK",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: \"*[\" + String($json.platform || \"web\").toUpperCase() + ($json.community ? \" · \" + $json.community : \"\") + \" | Score \" + String($json.intent_score ?? \"N/A\") + ($json.current_replies !== null && $json.current_replies !== undefined ? \" | \" + $json.current_replies + \" replies\" : \"\") + \"]* \" + String($json.title || \"\") + \"\\n\" + String($json.url || \"\") + \"\\nSignal: \" + String($json.signal_tag || \"buyer-intent\") }) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Every 2 Hours": {
+      "main": [
+        [
+          {
+            "node": "Fetch KPRadar Churn Signals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch KPRadar Churn Signals": {
+      "main": [
+        [
+          {
+            "node": "Split Verified Threads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Verified Threads": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
